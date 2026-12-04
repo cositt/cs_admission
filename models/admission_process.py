@@ -649,12 +649,14 @@ class AdmissionProcess(models.Model):
             if vals:
                 self.resident_id.write(vals)
         if self.resident_id and 'cs.piai' in self.env:
-            existing = self.env['cs.piai'].search([
+            # El PIAI borrador lo crea el sistema: Administración, que cierra la admisión,
+            # no tiene permiso de creación sobre el PIAI.
+            existing = self.env['cs.piai'].sudo().search([
                 ('resident_id', '=', self.resident_id.id),
                 ('state', '!=', 'closed_discharge'),
             ], limit=1)
             if not existing:
-                self.env['cs.piai'].create({
+                self.env['cs.piai'].sudo().create({
                     'resident_id': self.resident_id.id,
                     'state': 'draft',
                     'therapeutic_phase': 'acogida',
