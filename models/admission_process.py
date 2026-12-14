@@ -1,3 +1,5 @@
+import re
+
 from odoo import _, api, fields, models
 from odoo.exceptions import UserError, ValidationError
 
@@ -571,13 +573,39 @@ class AdmissionProcess(models.Model):
         guardian_line.created_partner_id = partner.id
         return partner
 
+    def _find_existing_resident(self):
+        """The resident this admission is a readmission of, if any.
+
+        Matches the picked contact, then the DNI (ignoring spaces, dots and case), then the exact
+        name plus birth date. The name alone is never enough: two people can share it."""
+        self.ensure_one()
+        Resident = self.env['cs.resident'].with_context(active_test=False)
+        if self.patient_partner_id:
+            found = Resident.search([('partner_id', '=', self.patient_partner_id.id)], limit=1)
+            if found:
+                return found
+        dni = re.sub(r'[^A-Z0-9]', '', (self.dni or '').upper())
+        if dni:
+            for candidate in Resident.search([('dni', '!=', False)]):
+                if re.sub(r'[^A-Z0-9]', '', candidate.dni.upper()) == dni:
+                    return candidate
+        if self.full_name and self.fecha_nacimiento:
+            return Resident.search([
+                ('name', '=ilike', self.full_name.strip()),
+                ('fecha_nacimiento', '=', self.fecha_nacimiento),
+            ], limit=1)
+        return Resident
+
     def _create_resident(self):
         self.ensure_one()
+        existing_resident = self._find_existing_resident()
+        if existing_resident and not self.patient_partner_id and existing_resident.partner_id:
+            self.patient_partner_id = existing_resident.partner_id
         patient_partner = self._resolve_patient_partner()
-
-        existing_resident = self.env['cs.resident'].search([
-            ('partner_id', '=', patient_partner.id),
-        ], limit=1)
+        if not existing_resident:
+            existing_resident = self.env['cs.resident'].search([
+                ('partner_id', '=', patient_partner.id),
+            ], limit=1)
 
         if existing_resident:
             resident = existing_resident
@@ -587,7 +615,10 @@ class AdmissionProcess(models.Model):
                 'fecha_nacimiento': self.fecha_nacimiento,
                 'phone': self.phone or '',
                 'state': 'activo',
+                'active': True,
             })
+            self.message_post(body=_(
+                'Reingreso: la admisión se ha vinculado a la ficha existente de %s.', resident.name))
         else:
             resident = self.env['cs.resident'].create({
                 'name': self.full_name,
