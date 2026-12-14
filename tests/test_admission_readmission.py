@@ -42,6 +42,8 @@ class TestAdmissionReadmission(TransactionCase):
         admission = self._admission(dni='12.345.678-z')
         admission._create_resident()
         self.assertEqual(admission.resident_id, self.resident)
+        self.assertEqual(self.resident.dni, '12345678Z')
+        self.assertEqual(self.partner.vat, '12345678Z')
 
     def test_name_and_birth_date_match_when_dni_differs(self):
         admission = self._admission(dni='87654321X')

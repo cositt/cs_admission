@@ -599,6 +599,9 @@ class AdmissionProcess(models.Model):
 
     def _create_resident(self):
         self.ensure_one()
+        normalized_dni = self._normalize_id_string(self.dni)
+        if normalized_dni and normalized_dni != self.dni:
+            self.dni = normalized_dni
         existing_resident = self._find_existing_resident()
         if existing_resident and not self.patient_partner_id and existing_resident.partner_id:
             self.patient_partner_id = existing_resident.partner_id
