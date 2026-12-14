@@ -316,7 +316,8 @@ class AdmissionProcess(models.Model):
     def action_next_step(self):
         for rec in self:
             rec._validate_current_step()
-            if rec.state == 'draft' and not rec.resident_id:
+            if rec.state == 'draft' and not (
+                    rec.resident_id and rec.resident_id.active and rec.resident_id.state == 'activo'):
                 rec._create_resident()
             elif rec.state == 'rooming':
                 rec._apply_location()

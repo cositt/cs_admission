@@ -78,3 +78,18 @@ class TestAdmissionReadmission(TransactionCase):
         admission._create_resident()
         self.assertNotEqual(admission.resident_id, self.resident)
         self.assertEqual(admission.resident_id.dni, '11111111H')
+
+    def test_next_step_reactivates_a_discharged_resident_picked_by_contact(self):
+        admission = self._admission(patient_partner_id=self.partner.id)
+        admission._onchange_patient_partner_id()
+        self.assertEqual(admission.resident_id, self.resident)
+        admission.action_next_step()
+        self.assertEqual(self.resident.state, 'activo')
+        self.assertEqual(admission.state, 'rooming')
+
+    def test_next_step_keeps_an_active_resident_untouched_in_state(self):
+        self.resident.write({'state': 'activo'})
+        admission = self._admission(patient_partner_id=self.partner.id)
+        admission._onchange_patient_partner_id()
+        admission.action_next_step()
+        self.assertEqual(self.resident.state, 'activo')
